@@ -1,0 +1,336 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  CHILD
+}
+
+enum Frequency {
+  ONCE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum TaskCategory {
+  HOUSE
+  STUDIES
+  BEHAVIOR
+  HEALTH
+  RESPONSIBILITY
+  EXTRA
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+  EPIC
+}
+
+enum TaskAssignmentStatus {
+  PENDING
+  SUBMITTED
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum RewardType {
+  EARNED
+  ADJUSTMENT
+  PAYMENT
+  REVERSAL
+}
+
+enum StatementStatus {
+  OPEN
+  CLOSED
+  PAID
+}
+
+model User {
+  id                     String             @id @default(cuid())
+  email                  String             @unique
+  passwordHash           String
+  name                   String
+  role                   UserRole           @default(ADMIN)
+  avatarUrl              String?
+  familyId               String?
+  refreshTokenHash       String?
+  passwordResetTokenHash String?
+  passwordResetExpiresAt DateTime?
+  lastLoginAt            DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  deletedAt              DateTime?
+
+  family                Family?            @relation("FamilyMembers", fields: [familyId], references: [id])
+  ownedFamilies         Family[]           @relation("FamilyOwner")
+  childProfile          ChildProfile?
+  guardianChildren      ChildProfile[]     @relation("ChildGuardian")
+  createdTasks          Task[]             @relation("TaskCreator")
+  submittedAssignments  TaskAssignment[]   @relation("AssignmentSubmitter")
+  reviewedAssignments   TaskAssignment[]   @relation("AssignmentReviewer")
+  rewardTransactions    RewardTransaction[] @relation("RewardCreatedBy")
+  closedStatements      MonthlyStatement[] @relation("StatementCloser")
+  paymentRecords        PaymentRecord[]    @relation("PaymentResponsible")
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+
+  @@index([familyId])
+}
+
+model Family {
+  id        String   @id @default(cuid())
+  name      String
+  inviteCode String  @unique
+  ownerId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner              User                @relation("FamilyOwner", fields: [ownerId], references: [id])
+  members            User[]              @relation("FamilyMembers")
+  children           ChildProfile[]
+  tasks              Task[]
+  rewardTransactions RewardTransaction[]
+  statements         MonthlyStatement[]
+  paymentRecords     PaymentRecord[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  badges             Badge[]
+
+  @@index([ownerId])
+}
+
+model ChildProfile {
+  id               String   @id @default(cuid())
+  familyId         String
+  guardianId       String
+  userId           String?  @unique
+  name             String
+  age              Int
+  avatarUrl        String?
+  monthlyGoalCents Int      @default(10000)
+  level            Int      @default(1)
+  streakDays       Int      @default(0)
+  xp               Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  deletedAt        DateTime?
+
+  family              Family              @relation(fields: [familyId], references: [id])
+  guardian            User                @relation("ChildGuardian", fields: [guardianId], references: [id])
+  user                User?               @relation(fields: [userId], references: [id])
+  assignments         TaskAssignment[]
+  completions         TaskCompletion[]
+  rewardTransactions  RewardTransaction[]
+  statements          MonthlyStatement[]
+  paymentRecords      PaymentRecord[]
+  badges              Badge[]
+
+  @@index([familyId])
+  @@index([guardianId])
+}
+
+model Task {
+  id                String       @id @default(cuid())
+  familyId          String
+  title             String
+  description       String?
+  rewardCents       Int
+  frequency         Frequency    @default(ONCE)
+  category          TaskCategory @default(RESPONSIBILITY)
+  difficulty        Difficulty   @default(EASY)
+  dueAt             DateTime?
+  requiresApproval  Boolean      @default(true)
+  allowPhotoProof   Boolean      @default(false)
+  isActive          Boolean      @default(true)
+  createdById       String
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  deletedAt         DateTime?
+
+  family      Family           @relation(fields: [familyId], references: [id])
+  createdBy   User             @relation("TaskCreator", fields: [createdById], references: [id])
+  assignments TaskAssignment[]
+
+  @@index([familyId])
+  @@index([createdById])
+}
+
+model TaskAssignment {
+  id                  String               @id @default(cuid())
+  taskId              String
+  childId             String
+  status              TaskAssignmentStatus @default(PENDING)
+  scheduledFor        DateTime             @default(now())
+  submittedAt         DateTime?
+  approvedAt          DateTime?
+  rejectedAt          DateTime?
+  expiresAt           DateTime?
+  note                String?
+  proofPhotoUrl       String?
+  approvedRewardCents Int?
+  rejectionReason     String?
+  submittedById       String?
+  reviewedById        String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  task               Task                @relation(fields: [taskId], references: [id])
+  child              ChildProfile        @relation(fields: [childId], references: [id])
+  submittedBy        User?               @relation("AssignmentSubmitter", fields: [submittedById], references: [id])
+  reviewedBy         User?               @relation("AssignmentReviewer", fields: [reviewedById], references: [id])
+  completion         TaskCompletion?
+  rewardTransactions RewardTransaction[]
+
+  @@unique([taskId, childId, scheduledFor])
+  @@index([childId, status])
+  @@index([submittedById])
+  @@index([reviewedById])
+}
+
+model TaskCompletion {
+  id             String               @id @default(cuid())
+  assignmentId   String               @unique
+  childId        String
+  observation    String?
+  proofPhotoUrl  String?
+  status         TaskAssignmentStatus @default(SUBMITTED)
+  submittedAt    DateTime             @default(now())
+  reviewedAt     DateTime?
+  reviewerId     String?
+  rejectionReason String?
+
+  assignment TaskAssignment @relation(fields: [assignmentId], references: [id])
+  child      ChildProfile   @relation(fields: [childId], references: [id])
+
+  @@index([childId])
+}
+
+model RewardTransaction {
+  id           String     @id @default(cuid())
+  familyId     String
+  childId      String
+  assignmentId String?
+  statementId  String?
+  amountCents  Int
+  type         RewardType
+  monthKey     String
+  description  String
+  occurredAt   DateTime   @default(now())
+  createdById  String?
+  auditLogId   String?
+
+  family     Family            @relation(fields: [familyId], references: [id])
+  child      ChildProfile      @relation(fields: [childId], references: [id])
+  assignment TaskAssignment?   @relation(fields: [assignmentId], references: [id])
+  statement  MonthlyStatement? @relation(fields: [statementId], references: [id])
+  createdBy  User?             @relation("RewardCreatedBy", fields: [createdById], references: [id])
+  auditLog   AuditLog?         @relation(fields: [auditLogId], references: [id])
+
+  @@index([familyId, monthKey])
+  @@index([childId, monthKey])
+  @@index([statementId])
+}
+
+model MonthlyStatement {
+  id                 String          @id @default(cuid())
+  familyId           String
+  childId            String
+  monthKey           String
+  status             StatementStatus @default(OPEN)
+  totalApprovedCents Int             @default(0)
+  frozenAt           DateTime?
+  paidAt             DateTime?
+  reopenedAt         DateTime?
+  closedById         String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  family              Family              @relation(fields: [familyId], references: [id])
+  child               ChildProfile        @relation(fields: [childId], references: [id])
+  closedBy            User?               @relation("StatementCloser", fields: [closedById], references: [id])
+  rewardTransactions  RewardTransaction[]
+  paymentRecord       PaymentRecord?
+
+  @@unique([familyId, childId, monthKey])
+  @@index([familyId, monthKey])
+}
+
+model PaymentRecord {
+  id            String   @id @default(cuid())
+  familyId      String
+  childId       String
+  statementId   String   @unique
+  amountCents   Int
+  method        String?
+  notes         String?
+  paidAt        DateTime @default(now())
+  responsibleId String
+  createdAt     DateTime @default(now())
+
+  family      Family           @relation(fields: [familyId], references: [id])
+  child       ChildProfile     @relation(fields: [childId], references: [id])
+  statement   MonthlyStatement @relation(fields: [statementId], references: [id])
+  responsible User             @relation("PaymentResponsible", fields: [responsibleId], references: [id])
+
+  @@index([familyId, paidAt])
+}
+
+model Badge {
+  id          String   @id @default(cuid())
+  familyId    String
+  childId     String
+  name        String
+  description String
+  icon        String
+  ruleKey     String
+  awardedAt   DateTime @default(now())
+
+  family Family       @relation(fields: [familyId], references: [id])
+  child  ChildProfile @relation(fields: [childId], references: [id])
+
+  @@unique([childId, ruleKey])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  familyId  String
+  userId    String
+  title     String
+  message   String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  family Family @relation(fields: [familyId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([userId, readAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  familyId  String
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  family              Family              @relation(fields: [familyId], references: [id])
+  actor               User?               @relation(fields: [actorId], references: [id])
+  rewardTransactions  RewardTransaction[]
+
+  @@index([familyId, createdAt])
+  @@index([actorId])
+}
