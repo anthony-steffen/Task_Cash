@@ -1,0 +1,25 @@
+{
+  "name": "task-cash",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Task_Cash helps families reward children and dependents for approved tasks.",
+  "license": "Apache-2.0",
+  "author": "Anthony Steffen",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev:api --workspace apps/api",
+    "dev:api": "npm run start:dev --workspace apps/api",
+    "dev:web": "npm run dev --workspace apps/web",
+    "build": "npm run build --workspaces",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "db:migrate": "npm run prisma:migrate --workspace apps/api",
+    "db:seed": "npm run prisma:seed --workspace apps/api",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "prettier": "^3.3.3"
+  }
+}
