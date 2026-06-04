@@ -7,8 +7,9 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { User, UserRole } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
+import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
+import type { SignOptions } from 'jsonwebtoken';
 import { PrismaService } from '../prisma/prisma.service';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
@@ -200,7 +201,7 @@ export class AuthService {
       this.jwt.signAsync(payload),
       this.jwt.signAsync(payload, {
         secret: this.config.get<string>('JWT_REFRESH_SECRET') ?? 'dev-refresh-secret',
-        expiresIn: this.config.get<string>('JWT_REFRESH_TTL') ?? '7d',
+        expiresIn: (this.config.get<string>('JWT_REFRESH_TTL') ?? '7d') as SignOptions['expiresIn'],
       }),
     ]);
 

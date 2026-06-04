@@ -26,6 +26,7 @@ Copyright 2026 Anthony Steffen. Licensed under Apache-2.0.
 
 ```bash
 cp .env.example .env
+cp apps/api/.env.example apps/api/.env
 ```
 
 2. Install dependencies:

@@ -8,6 +8,14 @@
   "workspaces": [
     "apps/*"
   ],
+  "dependencies": {
+    "@nestjs/common": "11.1.24",
+    "@nestjs/core": "11.1.24",
+    "@nestjs/platform-express": "11.1.24",
+    "lodash": "4.18.1",
+    "qs": "6.15.2",
+    "rxjs": "^7.8.2"
+  },
   "scripts": {
     "dev": "npm run dev:api --workspace apps/api",
     "dev:api": "npm run start:dev --workspace apps/api",
@@ -21,5 +29,12 @@
   },
   "devDependencies": {
     "prettier": "^3.3.3"
+  },
+  "overrides": {
+    "@nestjs/common": "11.1.24",
+    "@nestjs/core": "11.1.24",
+    "file-type": "21.3.4",
+    "lodash": "4.18.1",
+    "qs": "6.15.2"
   }
 }

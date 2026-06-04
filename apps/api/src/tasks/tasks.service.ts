@@ -9,6 +9,7 @@ import {
   StatementStatus,
   TaskAssignmentStatus,
   UserRole,
+  Prisma,
 } from '@prisma/client';
 import { RequestUser } from '../common/decorators/current-user.decorator';
 import { getMonthKey } from '../common/utils/month';
@@ -144,7 +145,7 @@ export class TasksService {
         action: task.assignments.length > 0 ? 'APPROVED_TASK_TEMPLATE_UPDATED' : 'TASK_UPDATED',
         entity: 'Task',
         entityId: taskId,
-        metadata: dto,
+        metadata: { ...dto },
       },
     });
 
@@ -437,7 +438,7 @@ export class TasksService {
     actorId: string;
     approvedRewardCents: number;
     auditAction: string;
-    auditMetadata?: Record<string, unknown>;
+    auditMetadata?: Prisma.InputJsonObject;
   }) {
     const monthKey = getMonthKey();
 

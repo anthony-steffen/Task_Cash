@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
+import * as bcrypt from 'bcryptjs';
 import { RequestUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateChildDto } from './dto/create-child.dto';
@@ -52,7 +52,7 @@ export class FamiliesService {
         action: 'FAMILY_UPDATED',
         entity: 'Family',
         entityId: familyId,
-        metadata: dto,
+        metadata: { ...dto },
       },
     });
 
@@ -162,7 +162,7 @@ export class FamiliesService {
         action: 'CHILD_UPDATED',
         entity: 'ChildProfile',
         entityId: childId,
-        metadata: dto,
+        metadata: { ...dto },
       },
     });
 
